@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบรวมศูนย์ผู้กระทำผิด - ศาลรัฐธรรมนูญ</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #eab308;
+      --danger: #ef4444;
+      --border: #334155;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      background: var(--card); padding: 20px; border-radius: 12px;
+      border: 1px solid var(--border); display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px;
+    }
+    header h1 { margin: 0; font-size: 1.4rem; color: var(--primary); }
+    .subtitle { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px;
+      font-weight: 600; font-size: 0.95rem; transition: 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: #0f172a; }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn-danger { background: var(--danger); color: white; padding: 6px 10px; font-size: 0.85rem; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 16px;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab { background: #0f172a; color: var(--muted); border: 1px solid var(--border); }
+    .tab.active { background: var(--primary); color: #0f172a; border-color: var(--primary); }
+    input, select, textarea {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); margin-bottom: 10px; font-size: 0.95rem;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); font-size: 0.95rem; }
+    th { color: var(--primary); }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 0.8rem; background: #334155; color: var(--text);
+    }
+    .badge-law { background: #0284c7; }
+    .badge-warn { background: #b45309; }
+    .hidden { display: none !important; }
+    .status-bar { font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; width: 100%; max-width: 360px; }
+    .role-badge { font-size: 0.85rem; color: var(--success); margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ระบบรวมศูนย์ศาลรัฐธรรมนูญ</h1>
+        <p class="subtitle">ฐานข้อมูลกลางผู้กระทำผิดและมาตราข้อกฎหมาย</p>
+      </div>
+      <div>
+        <span id="roleDisplay" class="role-badge hidden"></span>
+        <button id="loginBtn" class="btn-primary" onclick="openLogin()">เข้าสู่ระบบเจ้าหน้าที่</button>
+        <button id="logoutBtn" class="btn-secondary hidden" onclick="logout()">ออกจากระบบ</button>
+      </div>
+    </header>
+
+    <div id="statusBar" class="status-bar">กำลังเชื่อมต่อฐานข้อมูลกลาง...</div>
+
+    <div id="adminPanel" class="card hidden">
+      <h3 style="margin-top:0; color:var(--primary);">เพิ่มรายการใหม่</h3>
+      <form id="recordForm" onsubmit="addRecord(event)">
+        <div class="grid">
+          <div>
+            <label>หมวดหมู่</label>
+            <select id="category" onchange="togglePenaltyField()" required>
+              <option value="ผู้กระทำผิด">ผู้กระทำผิด</option>
+              <option value="มาตราข้อกฎหมาย">มาตราข้อกฎหมาย (Law)</option>
+              <option value="คำวินิจฉัย">คำวินิจฉัย</option>
+            </select>
+          </div>
+          <div>
+            <label id="titleLabel">ชื่อผู้กระทำผิด / รายการ</label>
+            <input type="text" id="title" placeholder="เช่น นาย ก. หรือ มาตรา 1" required />
+          </div>
+          <div id="penaltyWrapper">
+            <label>ระยะเวลาโทษ / บทลงโทษ</label>
+            <input type="text" id="penalty" placeholder="เช่น 7 วัน / ระงับสิทธิ์ถาวร" />
+          </div>
+        </div>
+        <label>รายละเอียดเพิ่มเติม</label>
+        <textarea id="detail" rows="2" placeholder="ระบุรายละเอียดข้อหา หรือเนื้อหามาตรา..." required></textarea>
+        <button type="submit" class="btn-primary">บันทึกข้อมูลเข้าฐานข้อมูลกลาง</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" onclick="setFilter('ทั้งหมด', this)">ทั้งหมด</button>
+        <button class="tab" onclick="setFilter('ผู้กระทำผิด', this)">ผู้กระทำผิด</button>
+        <button class="tab" onclick="setFilter('มาตราข้อกฎหมาย', this)">มาตราข้อกฎหมาย</button>
+        <button class="tab" onclick="setFilter('คำวินิจฉัย', this)">คำวินิจฉัย</button>
+      </div>
+      <input type="text" id="searchInput" placeholder="ค้นหาชื่อ, มาตรา หรือรายละเอียด..." oninput="renderTable()" />
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>หมวดหมู่</th>
+              <th>ชื่อ / มาตรา</th>
+              <th>รายละเอียด</th>
+              <th>โทษ / ระยะเวลา</th>
+              <th id="actionHeader" class="hidden">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="5" style="text-align:center; color:var(--muted);">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="loginModal" class="modal-bg hidden">
+    <div class="modal">
+      <h3 style="margin-top:0; color:var(--primary);">เข้าสู่ระบบ</h3>
+      <input type="password" id="passwordInput" placeholder="กรอกรหัสผ่านเจ้าหน้าที่/แอดมิน" />
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn-secondary" onclick="closeLogin()">ยกเลิก</button>
+        <button class="btn-primary" onclick="doLogin()">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "";
+    const PASS_ADMIN = "CC-SUPREME#9x4L!2026";
+    const PASS_OFFICER = "CC-JUDGE$7m2Q@2026";
+
+    let currentRole = null;
+    let currentFilter = 'ทั้งหมด';
+    let records = [];
+
+    function togglePenaltyField() {
+      const cat = document.getElementById('category').value;
+      const wrapper = document.getElementById('penaltyWrapper');
+      const titleLabel = document.getElementById('titleLabel');
+      if (cat === 'มาตราข้อกฎหมาย') {
+        wrapper.classList.add('hidden');
+        document.getElementById('penalty').value = '';
+        titleLabel.innerText = 'เลขมาตรา / ชื่อกฎหมาย';
+      } else {
+        wrapper.classList.remove('hidden');
+        titleLabel.innerText = cat === 'คำวินิจฉัย' ? 'หัวข้อคำวินิจฉัย' : 'ชื่อผู้กระทำผิด / รายการ';
+      }
+    }
+
+    function openLogin() { document.getElementById('loginModal').classList.remove('hidden'); }
+    function closeLogin() {
+      document.getElementById('loginModal').classList.add('hidden');
+      document.getElementById('passwordInput').value = '';
+    }
+
+    function doLogin() {
+      const pw = document.getElementById('passwordInput').value.trim();
+      if (pw === PASS_ADMIN) {
+        currentRole = 'admin';
+      } else if (pw === PASS_OFFICER) {
+        currentRole = 'officer';
+      } else {
+        alert('รหัสผ่านไม่ถูกต้อง');
+        return;
+      }
+      closeLogin();
+      updateUIByRole();
+    }
+
+    function logout() {
+      currentRole = null;
+      updateUIByRole();
+    }
+
+    function updateUIByRole() {
+      const isLogged = Boolean(currentRole);
+      document.getElementById('loginBtn').classList.toggle('hidden', isLogged);
+      document.getElementById('logoutBtn').classList.toggle('hidden', !isLogged);
+      document.getElementById('adminPanel').classList.toggle('hidden', !isLogged);
+      document.getElementById('actionHeader').classList.toggle('hidden', currentRole !== 'admin');
+
+      const roleDisplay = document.getElementById('roleDisplay');
+      if (isLogged) {
+        roleDisplay.innerText = currentRole === 'admin' ? 'สิทธิ์: Admin' : 'สิทธิ์: Officer';
+        roleDisplay.classList.remove('hidden');
+      } else {
+        roleDisplay.classList.add('hidden');
+      }
+      renderTable();
+    }
+
+    function setFilter(cat, btn) {
+      currentFilter = cat;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      renderTable();
+    }
+
+    async function loadData() {
+      const status = document.getElementById('statusBar');
+      if (!API_URL) {
+        status.innerText = 'ยังไม่ได้ตั้งค่า API_URL ใน index.html';
+        document.getElementById('tableBody').innerHTML = '<tr><td colspan="5" style="text-align:center;">ยังไม่มีฐานข้อมูลกลางที่เชื่อมต่อ</td></tr>';
+        return;
+      }
+      try {
+        status.innerText = 'กำลังโหลดข้อมูลจากฐานข้อมูลกลาง...';
+        const res = await fetch(`${API_URL}?action=get`, { cache: 'no-store' });
+        const data = await res.json();
+        records = Array.isArray(data) ? data : (data.records || []);
+        status.innerText = `เชื่อมต่อฐานข้อมูลกลางสำเร็จ (${records.length} รายการ)`;
+        renderTable();
+      } catch (err) {
+        status.innerText = 'โหลดข้อมูลไม่สำเร็จ';
+        console.error(err);
+      }
+    }
+
+    async function addRecord(e) {
+      e.preventDefault();
+      if (!API_URL) {
+        alert('ยังไม่ได้ตั้งค่า API_URL');
+        return;
+      }
+      const item = {
+        id: Date.now().toString(),
+        category: document.getElementById('category').value,
+        title: document.getElementById('title').value.trim(),
+        detail: document.getElementById('detail').value.trim(),
+        penalty: document.getElementById('penalty').value.trim() || '-'
+      };
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'add', record: item })
+        });
+        document.getElementById('recordForm').reset();
+        togglePenaltyField();
+        setTimeout(loadData, 1000);
+        alert('บันทึกข้อมูลเรียบร้อยแล้ว');
+      } catch (err) {
+        alert('เกิดข้อผิดพลาดในการบันทึก');
+      }
+    }
+
+    async function deleteRecord(id) {
+      if (currentRole !== 'admin') return;
+      if (!confirm('ต้องการลบรายการนี้ใช่ไหม?')) return;
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id })
+        });
+        setTimeout(loadData, 1000);
+      } catch (err) {
+        alert('ลบไม่สำเร็จ');
+      }
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const tbody = document.getElementById('tableBody');
+      const filtered = records.filter(r => {
+        const matchCat = currentFilter === 'ทั้งหมด' || r.category === currentFilter;
+        const matchQ = !q || (r.title + ' ' + r.detail + ' ' + (r.penalty || '')).toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">ไม่พบข้อมูล</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const badgeClass = r.category === 'มาตราข้อกฎหมาย' ? 'badge badge-law' : 'badge badge-warn';
+        const penaltyText = r.category === 'มาตราข้อกฎหมาย' ? '-' : (r.penalty || '-');
+        const deleteCell = currentRole === 'admin'
+          ? `<td><button class="btn-danger" onclick="deleteRecord('${r.id}')">ลบ</button></td>`
+          : '';
+        return `
+          <tr>
+            <td><span class="${badgeClass}">${r.category}</span></td>
+            <td><b>${r.title}</b></td>
+            <td>${r.detail}</td>
+            <td>${penaltyText}</td>
+            ${deleteCell}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    togglePenaltyField();
+    loadData();
+    setInterval(loadData, 15000);
+  </script>
+</body>
+</html>
